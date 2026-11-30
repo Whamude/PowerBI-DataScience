@@ -36,7 +36,6 @@ public final class Store extends SQLiteOpenHelper {
     }
     public static class Order {
         public long id, customerId;
-        public boolean fromWhatsApp;
         public String customerName = "", phone = "", address = "";
         public String ordered = Rules.today(), delivery = Rules.today(), status = "pending", notes = "";
         public final List<Item> items = new ArrayList<>();
@@ -133,9 +132,6 @@ public final class Store extends SQLiteOpenHelper {
                 if(o!=null) {Item i=new Item();i.mealId=number(c,"meal_id");i.name=string(c,"name");i.quantity=(int)number(c,"quantity");i.price=number(c,"price");o.items.add(i);}
             }
         }
-        try(Cursor c=getReadableDatabase().query("whatsapp_imports",new String[]{"order_id"},null,null,null,null,null)) {
-            while(c.moveToNext()){Order o=map.get(number(c,"order_id"));if(o!=null)o.fromWhatsApp=true;}
-        }
         return out;
     }
     public Order order(long id) { for(Order o:orders()) if(o.id==id) return o; return null; }
@@ -187,69 +183,8 @@ public final class Store extends SQLiteOpenHelper {
         if(getWritableDatabase().update("orders",v,"id=?",args(id))!=1)throw new IllegalArgumentException("Pedido não encontrado.");
     }
 
-    /** Validates the complete remote order before touching the local database. */
-    public static Order validateWhatsAppOrder(JSONObject remote) throws JSONException {
-        externalId(requiredText(remote,"external_id",120,true));
-        JSONObject customer=remote.getJSONObject("customer");
-        Order o=new Order();
-        o.customerName=requiredText(customer,"name",120,true);
-        o.phone=requiredText(customer,"phone",40,true);
-        if(!o.phone.matches("[0-9]{6,20}"))throw new IllegalArgumentException("Telefone inválido no pedido do WhatsApp.");
-        o.address=requiredText(customer,"address",500,true);
-        o.ordered=requiredText(remote,"ordered",10,true);o.delivery=requiredText(remote,"delivery",10,true);
-        Rules.dates(o.ordered,o.delivery);
-        o.status=requiredText(remote,"status",16,true);
-        if(!o.status.equals("pending"))throw new IllegalArgumentException("O pedido recebido precisa ter o status A entregar.");
-        o.notes=requiredText(remote,"notes",2000,false);
-        JSONArray items=remote.getJSONArray("items");
-        if(items.length()<1||items.length()>100)throw new IllegalArgumentException("Quantidade de itens inválida no pedido do WhatsApp.");
-        for(int k=0;k<items.length();k++) {
-            JSONObject row=items.getJSONObject(k);Item item=new Item();
-            item.mealId=integer(row,"local_meal_id",1,1000000000000L);
-            item.name=requiredText(row,"name",120,true);
-            item.price=integer(row,"unit_price_cents",1,Rules.MAX_PRICE);
-            item.quantity=(int)integer(row,"quantity",1,Rules.MAX_QUANTITY);
-            o.items.add(item);
-        }
-        o.total();o.fromWhatsApp=true;return o;
-    }
-    public boolean hasImportedWhatsAppOrder(String sourceNamespace,String externalId) {
-        return importedId(getReadableDatabase(),sourceNamespace,externalId)>0;
-    }
-    private long importedId(SQLiteDatabase db,String sourceNamespace,String externalId) {
-        try(Cursor c=db.query("whatsapp_imports",new String[]{"order_id"},"source_namespace=? AND external_id=?",new String[]{sourceNamespace,externalId},null,null,null)) {
-            return c.moveToFirst()?c.getLong(0):0;
-        }
-    }
-    /** Customer, catalogue references, order and idempotency marker commit together. */
-    public long importWhatsAppOrder(JSONObject remote,String sourceNamespace) throws JSONException {
-        Order o=validateWhatsAppOrder(remote);
-        sourceNamespace=Rules.text(sourceNamespace,"a origem do pedido",500,true);
-        String externalId=externalId(requiredText(remote,"external_id",120,true));
-        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
-        try {
-            long existing=importedId(db,sourceNamespace,externalId);
-            if(existing>0){db.setTransactionSuccessful();return existing;}
-            Customer customer=null;
-            for(Customer c:customers(true))if(c.phone.replaceAll("[^0-9]","").equals(o.phone)){customer=c;break;}
-            if(customer==null){customer=new Customer();customer.name=o.customerName;customer.phone=o.phone;customer.address=o.address;saveCustomer(customer);}
-            o.customerId=customer.id;
-            List<Meal> available=meals(true);
-            for(Item i:o.items) {
-                Meal match=null;
-                for(Meal m:available)if(m.id==i.mealId&&m.name.equals(i.name)){match=m;break;}
-                if(match==null)for(Meal m:available)if(!m.active&&m.name.equals(i.name)&&m.price==i.price){match=m;break;}
-                if(match==null){match=new Meal();match.name=i.name;match.description="Recebida pelo WhatsApp";match.price=i.price;match.active=false;saveMeal(match);available.add(match);}
-                i.mealId=match.id;
-            }
-            long id=saveOrder(o,false);
-            ContentValues marker=new ContentValues();marker.put("source_namespace",sourceNamespace);marker.put("external_id",externalId);marker.put("order_id",id);
-            db.insertOrThrow("whatsapp_imports",null,marker);
-            db.setTransactionSuccessful();return id;
-        } finally {db.endTransaction();}
-    }
     private static String externalId(String id) {
-        if(id==null||!id.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,119}"))throw new IllegalArgumentException("Identificador inválido no pedido do WhatsApp.");
+        if(id==null||!id.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,119}"))throw new IllegalArgumentException("Identificador externo inválido no backup.");
         return id;
     }
     private static String requiredText(JSONObject o,String key,int max,boolean required) throws JSONException {

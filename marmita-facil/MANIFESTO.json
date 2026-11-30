@@ -1,6 +1,6 @@
 {
-  "date": "2026-11-13",
-  "scope": "public archive without private signing credentials",
+  "date": "2026-11-30",
+  "scope": "public archive without private signing credentials; current Android APK is local-only 1.2.0",
   "files": [
     {
       "path": ".gitignore",
@@ -15,17 +15,17 @@
     {
       "path": "android/app/build.gradle",
       "bytes": 1033,
-      "sha256": "4c9cd5e795ac2f4ac61863bfa974f8ac382feab65519449a0978abe874f72291"
+      "sha256": "695ffcfb1b2684a7f63a91bc19be4d85c57dcffa2409b352ec3005237445e95c"
     },
     {
       "path": "android/app/src/main/AndroidManifest.xml",
-      "bytes": 1281,
-      "sha256": "ecf7e003fc0ef237559b093ab4687f8e79c0201ff79c46e4f512ee06e9b5c10e"
+      "bytes": 920,
+      "sha256": "cc085af08883078a011172840b37802627eac9d3f14baf420d9109d4973e4f04"
     },
     {
       "path": "android/app/src/main/java/br/com/marmitafacil/app/MainActivity.java",
-      "bytes": 56470,
-      "sha256": "ce1cb8eb16be3880ba622e2fe93d910e37f4ff507bf1873623539b539c82459a"
+      "bytes": 44876,
+      "sha256": "f9fb9ecffbee31e715e9fbb28913c69a0d1d4fc1fa1f41551141f1e027adcfc2"
     },
     {
       "path": "android/app/src/main/java/br/com/marmitafacil/app/Rules.java",
@@ -34,23 +34,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/marmitafacil/app/Store.java",
-      "bytes": 23052,
-      "sha256": "f63cd38b94b856de4eae340e1da9e16033f006185cb8304bd1a08d980d8c2ba5"
-    },
-    {
-      "path": "android/app/src/main/java/br/com/marmitafacil/app/WeeklyMenu.java",
-      "bytes": 4210,
-      "sha256": "efdb1525c8ae8f56eb4c63880580800fb9d558c5a41fd3ab9955da15e8dcbecb"
-    },
-    {
-      "path": "android/app/src/main/java/br/com/marmitafacil/app/WhatsAppSync.java",
-      "bytes": 12359,
-      "sha256": "32dd8f3af9ae9da04235f72df935b966decd786f38a25a8dc79d340799a77786"
-    },
-    {
-      "path": "android/app/src/main/java/br/com/marmitafacil/app/WhatsAppSyncJob.java",
-      "bytes": 1074,
-      "sha256": "f7dd64a6d70558eea4499e5ea4cbbbe7a222e06046447136adc13eff9f771175"
+      "bytes": 18649,
+      "sha256": "67c545b48af1aca4b0019a1b8f9e6b7650bea5d6b928e715c5c7e0a89f275991"
     },
     {
       "path": "android/app/src/main/res/drawable/ic_launcher.xml",
@@ -73,6 +58,11 @@
       "sha256": "104a1d5eb932a24717f2036d395ec78076ff6d5c15a17ac40fb10639d08a9056"
     },
     {
+      "path": "android/gradle.properties",
+      "bytes": 77,
+      "sha256": "4667473ab79d19d7b6d3f7c341c798a60b413fa3aa08587ce81809a58c797904"
+    },
+    {
       "path": "android/gradle/wrapper/gradle-wrapper.jar",
       "bytes": 43504,
       "sha256": "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17"
@@ -81,11 +71,6 @@
       "path": "android/gradle/wrapper/gradle-wrapper.properties",
       "bytes": 293,
       "sha256": "f29128fb21456a435742a6a2c3d1f63f5412d280cf3332ade712cd4d15c35dd7"
-    },
-    {
-      "path": "android/gradle.properties",
-      "bytes": 77,
-      "sha256": "4667473ab79d19d7b6d3f7c341c798a60b413fa3aa08587ce81809a58c797904"
     },
     {
       "path": "android/gradlew",
@@ -99,8 +84,8 @@
     },
     {
       "path": "android/LEIA-ME.txt",
-      "bytes": 5497,
-      "sha256": "72ff10f5ee97beced0202cec183a497e31a53755f63fd6a2581ec9befc1dd22b"
+      "bytes": 3902,
+      "sha256": "24ca397e95724d33e55b4bde6792496dd1c40a0e2f27ec23958fe77dee6f0da0"
     },
     {
       "path": "android/settings.gradle",
@@ -108,29 +93,19 @@
       "sha256": "f483522e3c053e57548a7b504e66f4e208552b4dd34b4cf50124552592e0d415"
     },
     {
-      "path": "android/test-sync.py",
-      "bytes": 1437,
-      "sha256": "61ac2adad0d09a516f96b6bfa45622b09b19d066ea1fd306e74b75cb46d32728"
-    },
-    {
       "path": "android/test.py",
-      "bytes": 1691,
-      "sha256": "8140546f0f9af6fe7ef4f7be3b2b164705c0e70b20439b9e08febdd44b85a292"
+      "bytes": 1540,
+      "sha256": "ff96c3a310181d070def1c94d8fe876a529b8e56c9acb04a007c45ece6885d55"
     },
     {
       "path": "android/tests/RulesTest.java",
-      "bytes": 13829,
-      "sha256": "b691b4e7ab6fb2c72df3284bb2641f2f5c38fb887420472ec46403ac70fc9be4"
+      "bytes": 9392,
+      "sha256": "6f4b05f79de1c6d2b6b8944626eeb507ba5cb08316dba923e2db10ff8d96f369"
     },
     {
       "path": "android/tests/sql-schema-check.py",
       "bytes": 2509,
       "sha256": "b7b3e3c50e86e003a48fe48ea97648801a3fa8e505925528beb1ff9ae2a275cd"
-    },
-    {
-      "path": "android/tests/WhatsAppValidationTest.java",
-      "bytes": 6888,
-      "sha256": "fd0e203a4db3a55345ff32d889cc7124931cfd025983bafdf8e6515d8fb8c9a0"
     },
     {
       "path": "docs/ativacao-whatsapp.txt",
@@ -149,8 +124,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 1665,
-      "sha256": "fd62583c990f115649ab8d934f1721938bea331ec4798313f3c42045bdc0a672"
+      "bytes": 1516,
+      "sha256": "7889eb186bb0a7de15816de1e78532ad4c16b1ec27eea130a86de8210415a8d3"
     },
     {
       "path": "docs/verificacao-v1.0.txt",
@@ -161,6 +136,11 @@
       "path": "docs/verificacao-v1.1.txt",
       "bytes": 1176,
       "sha256": "3d448901da247e38ab3f2fab840e08b316ecd9fd1d8baee6520442af8844753f"
+    },
+    {
+      "path": "docs/verificacao-v1.2.0.txt",
+      "bytes": 797,
+      "sha256": "8911de0c0fe609fcaa673faf2afcf17590f8f91de529520bce79f6b346b237df"
     },
     {
       "path": "historico/v1.0/android/.gitignore",
@@ -213,6 +193,11 @@
       "sha256": "aab6952b43ae47fecdf7b94c8caabbe8f25853d32784b4f8098b4c8c26512f85"
     },
     {
+      "path": "historico/v1.0/android/gradle.properties",
+      "bytes": 77,
+      "sha256": "4667473ab79d19d7b6d3f7c341c798a60b413fa3aa08587ce81809a58c797904"
+    },
+    {
       "path": "historico/v1.0/android/gradle/wrapper/gradle-wrapper.jar",
       "bytes": 43504,
       "sha256": "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17"
@@ -221,11 +206,6 @@
       "path": "historico/v1.0/android/gradle/wrapper/gradle-wrapper.properties",
       "bytes": 293,
       "sha256": "f29128fb21456a435742a6a2c3d1f63f5412d280cf3332ade712cd4d15c35dd7"
-    },
-    {
-      "path": "historico/v1.0/android/gradle.properties",
-      "bytes": 77,
-      "sha256": "4667473ab79d19d7b6d3f7c341c798a60b413fa3aa08587ce81809a58c797904"
     },
     {
       "path": "historico/v1.0/android/gradlew",
@@ -271,6 +251,16 @@
       "path": "releases/MarmitaFacil-1.1.apk",
       "bytes": 66013,
       "sha256": "94e4706f64055bfdfbb297b78db962fff75ad0f8ef20b109599afd74469c8d01"
+    },
+    {
+      "path": "releases/MarmitaFacil-1.2.0-local.apk",
+      "bytes": 49629,
+      "sha256": "b31102aefbaabdc41ffb26a7bbfc1b6f3d44c72b364e1f1807817d59559ada6d"
+    },
+    {
+      "path": "RETOMAR.md",
+      "bytes": 1704,
+      "sha256": "5c6b23b26dd61e1a13a9a5f07262d55468ed9e796b371acd18292c62627772b8"
     },
     {
       "path": "whatsapp-service/.env.example",

@@ -5,7 +5,6 @@ p=argparse.ArgumentParser()
 p.add_argument('--jdk',required=True,type=Path)
 p.add_argument('--android-jar',required=True,type=Path)
 p.add_argument('--offline',action='store_true',help='Use the dependency already downloaded and verified locally')
-p.add_argument('--fixture',type=Path,help='Validate a real backend-generated order payload too')
 a=p.parse_args()
 root=Path(__file__).resolve().parent
 deps=root/'build/test-deps'
@@ -26,5 +25,4 @@ testjar=root/'build/tests.jar'
 with zipfile.ZipFile(testjar,'w') as z:
     for f in out.rglob('*.class'):z.write(f,f.relative_to(out).as_posix())
 command=[str(a.jdk.resolve()/'bin/java.exe'),'-cp',str(testjar)+os.pathsep+classpath,'br.com.marmitafacil.app.RulesTest']
-if a.fixture:command.append(str(a.fixture.resolve()))
 subprocess.run(command,check=True)

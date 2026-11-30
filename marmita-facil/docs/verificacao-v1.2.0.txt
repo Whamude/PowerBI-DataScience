@@ -1,0 +1,12 @@
+MARMITA FÁCIL 1.2.0 — CONTROLE LOCAL
+
+Arquivo: MarmitaFacil-1.2.0-local.apk
+Package: br.com.marmitafacil.app
+versionCode: 3; versionName: 1.2.0; Android mínimo: 6.0 (API 23)
+SHA-256 APK: b31102aefbaabdc41ffb26a7bbfc1b6f3d44c72b364e1f1807817d59559ada6d
+SHA-256 do certificado Android: f93d0cdba5057954be235a4003bb5e56a36019a61c5174d5af47977e985f517e
+
+APK compilado, alinhado e assinado; assinaturas v1, v2 e v3 validadas.
+O identificador e o certificado coincidem com a versão 1.1. O manifesto não declara permissões de internet. A opção e os componentes de conexão WhatsApp foram removidos do app; credenciais antigas são apagadas e o job antigo é cancelado na primeira abertura.
+
+Não foram executados testes automatizados ou testes de instalação em aparelho físico nesta revisão.

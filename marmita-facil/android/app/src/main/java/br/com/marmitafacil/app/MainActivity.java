@@ -48,25 +48,21 @@ public final class MainActivity extends Activity {
     private final List<Store.Customer> editorCustomers=new ArrayList<>();
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private static final int EXPORT=101, IMPORT=102;
-    private final android.os.Handler syncHandler=new android.os.Handler(android.os.Looper.getMainLooper());
-    private boolean syncInFlight,foreground;
-    private WeeklyMenu weeklyMenu;
     private long lastSavedCustomerId;
-    private final Runnable scheduledSync=new Runnable(){public void run(){if(foreground){syncWhatsApp(false);syncHandler.postDelayed(this,60000);}}};
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         store=new Store(this);
+        retireWhatsAppConnection();
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(WHITE);
         int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if(android.os.Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         getWindow().getDecorView().setSystemUiVisibility(flags);
         if(state!=null) {
-            page=state.getString("page","orders");query=state.getString("query","");
+            page=state.getString("page","orders");if(page.equals("whatsapp")||page.equals("wa_menu"))page="orders";query=state.getString("query","");
             statusFilter=state.getString("status","");dateFilter=state.getString("date","");
             showArchived=state.getBoolean("archived");detailId=state.getLong("detail");
             if(state.containsKey("editor"))try{editor=Editor.fromJson(new JSONObject(state.getString("editor")));}catch(Exception e){page="orders";}
-            if(state.containsKey("weekly_menu"))try{weeklyMenu=new WeeklyMenu(store.meals(false),new JSONObject(state.getString("weekly_menu")));}catch(Exception e){page="whatsapp";}
         }
         render();
     }
@@ -75,18 +71,26 @@ public final class MainActivity extends Activity {
         b.putString("page",page);b.putString("query",query);b.putString("status",statusFilter);b.putString("date",dateFilter);
         b.putBoolean("archived",showArchived);b.putLong("detail",detailId);
         if(editor!=null&&page.equals("editor"))try{b.putString("editor",editor.json().toString());}catch(Exception ignored){}
-        if(weeklyMenu!=null&&page.equals("wa_menu"))try{b.putString("weekly_menu",weeklyMenu.draftJson().toString());}catch(Exception ignored){}
     }
-    @Override protected void onResume(){super.onResume();foreground=true;syncHandler.removeCallbacks(scheduledSync);syncHandler.post(scheduledSync);}
-    @Override protected void onPause(){foreground=false;syncHandler.removeCallbacks(scheduledSync);super.onPause();}
     @Override protected void onDestroy() {
         if(store!=null)io.execute(()->store.close());io.shutdown();super.onDestroy();
     }
+    private void retireWhatsAppConnection() {
+        getSharedPreferences("whatsapp_connection",MODE_PRIVATE).edit().clear().commit();
+        getPreferences(MODE_PRIVATE).edit().remove("wa_business_name").apply();
+        try {
+            android.app.job.JobScheduler scheduler=(android.app.job.JobScheduler)getSystemService(JOB_SCHEDULER_SERVICE);
+            if(scheduler!=null)scheduler.cancel(1296455425);
+        } catch(RuntimeException ignored) {}
+        try {
+            java.security.KeyStore keys=java.security.KeyStore.getInstance("AndroidKeyStore");
+            keys.load(null);
+            if(keys.containsAlias("marmita-facil-owner-api"))keys.deleteEntry("marmita-facil-owner-api");
+        } catch(Exception ignored) {}
+    }
     @Override public void onBackPressed() {back();}
     private void back() {
-        if(page.equals("wa_menu")) {
-            new AlertDialog.Builder(this).setTitle("Sair sem publicar?").setMessage("As alterações deste cardápio serão descartadas.").setNegativeButton("Continuar editando",null).setPositiveButton("Descartar",(d,w)->{weeklyMenu=null;page="whatsapp";render();}).show();
-        } else if(page.equals("editor")) {
+        if(page.equals("editor")) {
             new AlertDialog.Builder(this).setTitle("Sair sem salvar?")
                 .setMessage("As alterações deste pedido serão descartadas.")
                 .setNegativeButton("Continuar editando",null).setPositiveButton("Descartar",(d,w)->{editor=null;page="orders";render();}).show();
@@ -98,7 +102,7 @@ public final class MainActivity extends Activity {
     private void render() {
         if(page.equals("editor")&&editor==null)page="orders";
         if(page.equals("detail")&&store.order(detailId)==null)page="orders";
-        if(page.equals("wa_menu")&&weeklyMenu==null)page="whatsapp";
+        if(page.equals("whatsapp")||page.equals("wa_menu"))page="orders";
         root=vertical();root.setBackgroundColor(BG);
         root.setOnApplyWindowInsetsListener((v,insets)->{
             if(android.os.Build.VERSION.SDK_INT>=30) {
@@ -112,8 +116,8 @@ public final class MainActivity extends Activity {
         setContentView(root);root.requestApplyInsets();
         LinearLayout header=vertical();header.setPadding(dp(20),dp(16),dp(20),dp(12));
         TextView brand=label("MARMITA FÁCIL",12,ACCENT,true);brand.setLetterSpacing(.14f);header.addView(brand);
-        String title=page.equals("orders")?"Seus pedidos":page.equals("customers")?"Seus clientes":page.equals("meals")?"Seu cardápio":page.equals("backup")?"Seus dados":page.equals("whatsapp")?"Seu WhatsApp":page.equals("wa_menu")?"Cardápio da semana":page.equals("editor")?(editor!=null&&editor.id>0?"Editar pedido":"Novo pedido"):"Detalhes do pedido";
-        if(page.equals("editor")||page.equals("detail")||page.equals("wa_menu")) {
+        String title=page.equals("orders")?"Seus pedidos":page.equals("customers")?"Seus clientes":page.equals("meals")?"Seu cardápio":page.equals("backup")?"Seus dados":page.equals("editor")?(editor!=null&&editor.id>0?"Editar pedido":"Novo pedido"):"Detalhes do pedido";
+        if(page.equals("editor")||page.equals("detail")) {
             TextView back=label("‹  Voltar",14,ACCENT,true);back.setMinHeight(dp(42));back.setGravity(Gravity.CENTER_VERTICAL);back.setOnClickListener(v->back());header.addView(back);
         }
         header.addView(label(title,28,INK,true));root.addView(header);
@@ -126,13 +130,11 @@ public final class MainActivity extends Activity {
         else if(page.equals("backup"))backupPage();
         else if(page.equals("editor"))editorPage();
         else if(page.equals("detail"))detailPage();
-        else if(page.equals("whatsapp"))whatsAppPage();
-        else if(page.equals("wa_menu"))weeklyMenuPage();
-        if(!page.equals("editor")&&!page.equals("wa_menu"))navigation();
+        navigation();
     }
     private void navigation() {
         LinearLayout nav=horizontal();nav.setPadding(dp(6),dp(7),dp(6),dp(7));nav.setBackgroundColor(WHITE);
-        String[] codes={"orders","customers","meals","whatsapp","backup"};String[] names={"Pedidos","Clientes","Cardápio","WhatsApp","Backup"};
+        String[] codes={"orders","customers","meals","backup"};String[] names={"Pedidos","Clientes","Cardápio","Backup"};
         for(int k=0;k<codes.length;k++) {
             final String target=codes[k];boolean active=page.equals(target)||(page.equals("detail")&&target.equals("orders"));
             TextView b=label(names[k],12,active?ACCENT:MUTED,active);b.setGravity(Gravity.CENTER);b.setMinHeight(dp(50));
@@ -151,10 +153,6 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(0,0,dp(8),0);stats.addView(s1,lp);stats.addView(s2,new LinearLayout.LayoutParams(0,-1,1.4f));
         content.addView(stats);space(content,16);
         content.addView(button("+  Novo pedido",true,()->startOrder(null)));space(content,14);
-        if(WhatsAppSync.configured(this)) {
-            content.addView(button(syncInFlight?"Buscando pedidos…":"Buscar pedidos do WhatsApp",false,()->syncWhatsApp(true)));
-            content.addView(label("Os pedidos confirmados no WhatsApp entram como A entregar.",12,MUTED,false));space(content,12);
-        }
         EditText search=field("Buscar cliente ou número do pedido",query,120,InputType.TYPE_CLASS_TEXT);
         content.addView(search);space(content,10);
         LinearLayout statuses=horizontal();
@@ -180,7 +178,6 @@ public final class MainActivity extends Activity {
             LinearLayout box=card();LinearLayout line=horizontal();line.setGravity(Gravity.CENTER_VERTICAL);
             line.addView(label("Pedido "+number(o.id),12,MUTED,true),new LinearLayout.LayoutParams(0,-2,1));line.addView(badge(o.status));box.addView(line);space(box,8);
             box.addView(label(o.customerName,20,INK,true));
-            if(o.fromWhatsApp)box.addView(label("Recebido pelo WhatsApp",12,0xFF1F6A45,true));
             boolean late=o.status.equals("pending")&&o.delivery.compareTo(Rules.today())<0;
             TextView date=label((late?"Atrasado · ":"")+"Entrega "+Rules.date(o.delivery),14,late?0xFFAC3034:MUTED,false);date.setPadding(0,dp(5),0,dp(5));box.addView(date);
             StringBuilder summary=new StringBuilder();for(Store.Item i:o.items){if(summary.length()>0)summary.append(" · ");summary.append(i.quantity).append("× ").append(i.name);}
@@ -348,7 +345,6 @@ public final class MainActivity extends Activity {
         if(o==null){page="orders";render();return;}
         LinearLayout box=card();LinearLayout head=horizontal();head.setGravity(Gravity.CENTER_VERTICAL);head.addView(label("Pedido "+number(o.id),17,INK,true),new LinearLayout.LayoutParams(0,-2,1));head.addView(badge(o.status));box.addView(head);space(box,15);
         box.addView(label(o.customerName,23,INK,true));
-        if(o.fromWhatsApp){space(box,6);box.addView(label("Recebido pelo WhatsApp",12,0xFF1F6A45,true));}
         if(!o.phone.isEmpty()){space(box,7);box.addView(label("Telefone: "+o.phone,14,MUTED,false));}
         if(!o.address.isEmpty()){space(box,7);box.addView(label(o.address,14,MUTED,false));}
         space(box,15);box.addView(label("Pedido em "+Rules.date(o.ordered),14,MUTED,false));space(box,5);box.addView(label("Entrega em "+Rules.date(o.delivery),16,INK,true));content.addView(box);space(content,18);
@@ -369,96 +365,12 @@ public final class MainActivity extends Activity {
         else save.run();
     }
 
-    private void whatsAppPage() {
-        boolean connected=WhatsAppSync.configured(this);
-        LinearLayout info=card();info.addView(label("Do atendimento ao pedido",21,INK,true));space(info,8);
-        info.addView(label("O cliente recebe as boas-vindas e o cardápio da semana, escolhe a entrega e as marmitas, informa seus dados e confirma o total. Depois, o pedido entra aqui como A entregar.",15,MUTED,false));content.addView(info);space(content,14);
-        LinearLayout connection=card();connection.addView(label(connected?"Serviço conectado":"Conecte o seu negócio",20,INK,true));space(connection,8);
-        if(connected) {
-            connection.addView(label(WhatsAppSync.baseUrl(this),13,MUTED,false));space(connection,8);
-            String last=WhatsAppSync.lastSync(this);connection.addView(label(last.isEmpty()?"Ainda não houve uma busca concluída.":"Última busca: "+last,12,MUTED,false));
-            connection.addView(button(syncInFlight?"Buscando pedidos…":"Buscar pedidos agora",true,()->syncWhatsApp(true)));
-            connection.addView(button("Editar conexão",false,()->connectionDialog()));
-        } else {
-            connection.addView(label("Cada negócio usa seu próprio número do WhatsApp e seu próprio serviço. Para ativar, será necessário cadastrar o número na plataforma oficial do WhatsApp e configurar o serviço online.",15,MUTED,false));space(connection,8);
-            connection.addView(button("Configurar conexão",true,()->connectionDialog()));
-        }
-        content.addView(connection);space(content,14);
-        LinearLayout menu=card();menu.addView(label("Seu cardápio da semana",20,INK,true));space(menu,8);
-        menu.addView(label("Cadastre as marmitas e os preços na aba Cardápio. Aqui, escolha a semana e em quais dias cada opção estará disponível. O cliente verá somente o que você publicar.",15,MUTED,false));space(menu,10);
-        menu.addView(button("Preparar cardápio da semana",true,()->{
-            if(!connected){toast("Configure a conexão do seu negócio primeiro.");return;}
-            try{weeklyMenu=new WeeklyMenu(store.meals(false),null);weeklyMenu.businessName=getPreferences(MODE_PRIVATE).getString("wa_business_name","");page="wa_menu";render();}catch(Exception e){error(e);}
-        }));
-        menu.addView(button("Carregar cardápio publicado",false,()->{
-            if(!connected){toast("Configure a conexão do seu negócio primeiro.");return;}
-            work("Buscando cardápio…",()->new WhatsAppSync(this).fetchMenu(),published->{try{weeklyMenu=new WeeklyMenu(store.meals(false),published);page="wa_menu";render();}catch(Exception e){error(e);}});
-        }));content.addView(menu);space(content,14);
-        content.addView(label("A busca ocorre a cada minuto com o app aberto. Em segundo plano, o Android agenda buscas com intervalo mínimo de 15 minutos e pode adiá-las. Pedidos confirmados ficam guardados no serviço até serem recebidos. A integração precisa de internet; o controle manual continua funcionando sem conexão.",12,MUTED,false));space(content,8);
-        content.addView(label("Conectar o serviço não ativa sozinho o número de vendas na Meta. Este aplicativo não lê conversas do WhatsApp pessoal.",12,MUTED,false));
-        if(connected)content.addView(button("Desconectar este celular",false,()->new AlertDialog.Builder(this).setTitle("Desconectar o aplicativo?").setMessage("Este celular deixará de buscar pedidos. Seus registros locais serão mantidos. O atendimento do WhatsApp continuará no serviço online; para pausá-lo, publique o cardápio com o recebimento desativado.").setNegativeButton("Voltar",null).setPositiveButton("Desconectar",(d,w)->{WhatsAppSync.disconnect(this);render();}).show()));
-    }
-    private void connectionDialog() {
-        LinearLayout form=dialogForm();form.addView(label("Use o endereço e a chave fornecidos na configuração do serviço do seu negócio. A chave da Meta fica somente no servidor.",13,MUTED,false));space(form,14);
-        EditText url=formField(form,"Endereço do serviço (https://)",WhatsAppSync.baseUrl(this),500,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        EditText token=formField(form,"Chave de conexão do aplicativo","",512,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        form.addView(label("Para editar, informe novamente a chave. Não use uma chave de outro negócio.",12,MUTED,false));
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Conexão do WhatsApp").setView(dialogScroll(form)).setNegativeButton("Voltar",null).setPositiveButton("Conectar e testar",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            final String base=url.getText().toString(),key=token.getText().toString();
-            try {
-                WhatsAppSync candidate=new WhatsAppSync(this,base,key);
-                work("Testando conexão…",()->candidate.health(),health->{
-                    try{WhatsAppSync.configure(this,base,key);getPreferences(MODE_PRIVATE).edit().putString("wa_business_name",health.optString("business_name","")).apply();dialog.dismiss();render();toast("Serviço conectado. Confira e publique seu cardápio.");syncWhatsApp(false);}catch(Exception e){error(e);}
-                });
-            } catch(Exception e){error(e);}
-        }));dialog.show();
-    }
-    private void syncWhatsApp(boolean manual) {
-        if(syncInFlight){if(manual)toast("Uma busca de pedidos já está em andamento.");return;}
-        if(!WhatsAppSync.configured(this)){if(manual)toast("Configure a conexão na aba WhatsApp.");return;}
-        syncInFlight=true;
-        io.execute(()->{
-            try {
-                WhatsAppSync.Result result=new WhatsAppSync(this).pullOrders();
-                runOnUiThread(()->{
-                    syncInFlight=false;if(isFinishing()||isDestroyed())return;
-                    if((result.imported>0||manual)&&(page.equals("orders")||page.equals("whatsapp")))render();
-                    if(result.imported>0)toast(result.imported+" pedido(s) do WhatsApp registrado(s).");
-                    else if(manual)toast("Busca concluída. Nenhum pedido novo.");
-                });
-            } catch(Exception e){runOnUiThread(()->{syncInFlight=false;if(isFinishing()||isDestroyed())return;if(manual)new AlertDialog.Builder(this).setTitle("Não foi possível buscar pedidos").setMessage("Confira sua internet, o endereço do serviço e a chave de conexão. Pedidos já registrados permanecem no aplicativo.").setPositiveButton("Entendi",null).show();});}
-        });
-    }
-    private void weeklyMenuPage() {
-        content.addView(label("Selecione os dias de venda de cada marmita. Os preços abaixo vêm do cadastro atual do Cardápio. Publicar substitui o cardápio da semana que estava no serviço.",14,MUTED,false));space(content,14);
-        EditText business=formField(content,"Nome do negócio *",weeklyMenu.businessName,120,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS);watch(business,()->weeklyMenu.businessName=business.getText().toString());
-        EditText greeting=formField(content,"Mensagem de boas-vindas *",weeklyMenu.greeting,1000,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);watch(greeting,()->weeklyMenu.greeting=greeting.getText().toString());
-        content.addView(label("Semana de entrega",13,MUTED,true));content.addView(button(Rules.date(weeklyMenu.start)+" a "+Rules.date(WeeklyMenu.dateAt(weeklyMenu.start,6)),false,()->pickDate(weeklyMenu.start,date->{weeklyMenu.start=WeeklyMenu.monday(date);render();})));space(content,10);
-        CheckBox enabled=new CheckBox(this);enabled.setText("Receber novos pedidos pelo WhatsApp");enabled.setTextColor(INK);enabled.setChecked(weeklyMenu.acceptingOrders);enabled.setOnCheckedChangeListener((b,on)->weeklyMenu.acceptingOrders=on);content.addView(enabled);
-        content.addView(label("Desmarque e publique para pausar novos pedidos. Os pedidos já confirmados serão mantidos.",12,MUTED,false));space(content,14);
-        String[] dayNames={"Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"};
-        if(weeklyMenu.entries.isEmpty())empty(content,"Cadastre suas marmitas primeiro","Volte à aba Cardápio, cadastre os tipos e preços e depois prepare a semana.");
-        for(WeeklyMenu.Entry entry:weeklyMenu.entries) {
-            LinearLayout box=card();box.addView(label(entry.name,19,INK,true));space(box,5);box.addView(label(Rules.money(entry.price)+" por unidade",16,ACCENT,true));space(box,8);
-            for(int d=0;d<7;d++) {
-                final int day=d;CheckBox check=new CheckBox(this);check.setText(dayNames[d]+" · "+Rules.date(WeeklyMenu.dateAt(weeklyMenu.start,d)));check.setTextSize(14);check.setTextColor(INK);check.setMinHeight(dp(45));check.setChecked(entry.days[d]);check.setOnCheckedChangeListener((b,selected)->entry.days[day]=selected);box.addView(check);
-            }
-            content.addView(box);space(content,12);
-        }
-        content.addView(button("Publicar cardápio no WhatsApp",true,()->{
-            try {
-                JSONObject menu=weeklyMenu.publishJson();new AlertDialog.Builder(this).setTitle("Publicar esta semana?").setMessage("O atendimento usará os dias e preços selecionados para a semana de "+Rules.date(weeklyMenu.start)+". Novos pedidos: "+(weeklyMenu.acceptingOrders?"ativados.":"pausados.")).setNegativeButton("Revisar",null).setPositiveButton("Publicar",(d,w)->work("Publicando cardápio…",()->new WhatsAppSync(this).publishMenu(menu),saved->{getPreferences(MODE_PRIVATE).edit().putString("wa_business_name",menu.optString("business_name","")).apply();weeklyMenu=null;page="whatsapp";render();toast("Cardápio publicado no serviço.");})).show();
-            } catch(Exception e){error(e);}
-        }));
-    }
-
     private void backupPage() {
-        LinearLayout local=card();local.addView(label("Um celular, um controle",21,INK,true));space(local,8);local.addView(label("Clientes, cardápio e pedidos ficam salvos neste aparelho. O controle manual funciona sem internet. Se você ativar o WhatsApp, o serviço online também guardará as conversas e os pedidos recebidos por ele.",15,MUTED,false));content.addView(local);space(content,16);
+        LinearLayout local=card();local.addView(label("Um celular, um controle",21,INK,true));space(local,8);local.addView(label("Clientes, cardápio e pedidos ficam salvos somente neste aparelho. O controle funciona sem internet e não depende de contas ou serviços online.",15,MUTED,false));content.addView(local);space(content,16);
         LinearLayout backup=card();backup.addView(label("Guarde uma cópia dos seus dados",20,INK,true));space(backup,8);backup.addView(label("Crie um backup e salve o arquivo fora do aplicativo. Para trocar de celular, leve esse arquivo e restaure no novo aparelho.",15,MUTED,false));space(backup,14);backup.addView(button("Criar backup",true,()->exportBackup()));space(backup,6);
         String last=getPreferences(MODE_PRIVATE).getString("last_backup","");backup.addView(label(last.isEmpty()?"Nenhum backup criado neste aparelho.":"Último backup: "+last,12,MUTED,false));content.addView(backup);space(content,16);
         LinearLayout restore=card();restore.addView(label("Restaurar de um arquivo",20,INK,true));space(restore,8);restore.addView(label("A restauração substitui todos os registros atuais deste celular pelos dados do arquivo. Faça um backup atual antes de continuar.",15,MUTED,false));space(restore,12);restore.addView(button("Escolher backup para restaurar",false,()->importBackup()));content.addView(restore);space(content,16);
-        content.addView(label("Marmita Fácil · versão 1.1.0\nSem anúncios. Cada negócio tem sua própria conexão.\nO backup não inclui a chave de conexão do WhatsApp.\nSe desinstalar o app ou limpar seus dados, será necessário um backup para recuperar os registros locais.",12,MUTED,false));
+        content.addView(label("Marmita Fácil · versão 1.2.0\nControle local e funcionamento offline.\nSe desinstalar o app ou limpar seus dados, será necessário um backup para recuperar os registros locais.",12,MUTED,false));
     }
     private void exportBackup() {
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");
@@ -489,10 +401,9 @@ public final class MainActivity extends Activity {
             try {
                 String counts=Store.validateBackup(backup);
                 new AlertDialog.Builder(this).setTitle("Substituir os registros deste celular?")
-                    .setMessage("O backup contém "+counts+"\n\nOs registros atuais serão substituídos. Guarde uma cópia do que deseja manter.\n\nA conexão do WhatsApp deste aparelho será removida. Após restaurar, conecte novamente o serviço do negócio correspondente ao backup.")
+                    .setMessage("O backup contém "+counts+"\n\nOs registros atuais serão substituídos. Guarde uma cópia do que deseja manter.")
                     .setNegativeButton("Voltar",null).setPositiveButton("Restaurar e substituir",(d,w)->{
-                        WhatsAppSync.disconnect(this);
-                        work("Restaurando…",()->{synchronized(WhatsAppSync.class){store.restore(backup);}return true;},done->{page="orders";query="";dateFilter="";statusFilter="";getPreferences(MODE_PRIVATE).edit().remove("last_backup").remove("wa_business_name").apply();render();toast("Backup restaurado. Reconecte o WhatsApp se desejar receber novos pedidos.");});
+                        work("Restaurando…",()->{store.restore(backup);return true;},done->{page="orders";query="";dateFilter="";statusFilter="";getPreferences(MODE_PRIVATE).edit().remove("last_backup").apply();render();toast("Backup restaurado.");});
                     }).show();
             } catch(Exception e){error(e);}
         });

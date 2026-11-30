@@ -91,52 +91,12 @@ public class RulesTest {
         equal("20,",roundtrip.getJSONArray("lines").getJSONObject(0).getString("price"));
         equal("Sem pimenta",roundtrip.getString("notes"));
 
-        // Weekly menu maps each local meal to owner-selected delivery days.
-        equal("2026-11-09",WeeklyMenu.monday("2026-11-13"));
-        equal("2026-11-09",WeeklyMenu.monday("2026-11-15"));
-        equal("2026-11-16",WeeklyMenu.monday("2026-11-16"));
-        equal("2027-01-03",WeeklyMenu.dateAt("2026-12-28",6));
-        java.util.List<Store.Meal> menuMeals=new java.util.ArrayList<>();
-        Store.Meal meal=new Store.Meal();meal.id=1;meal.name="Tradicional";meal.price=2200;menuMeals.add(meal);
-        WeeklyMenu menu=new WeeklyMenu(menuMeals,null);menu.start="2026-11-09";
-        rejects(()->menu.publishJson());menu.businessName="Cozinha da Ana";rejects(()->menu.publishJson());
-        menu.entries.get(0).days[4]=true;JSONObject published=menu.publishJson();
-        equal("2026-11-15",published.getString("week_end"));equal(1,published.getJSONArray("items").length());
-        equal(2200L,published.getJSONArray("items").getJSONObject(0).getLong("price_cents"));
-        equal("2026-11-13",published.getJSONArray("items").getJSONObject(0).getJSONArray("available_dates").getString(0));
-        WeeklyMenu loaded=new WeeklyMenu(menuMeals,published);equal(true,loaded.entries.get(0).days[4]);equal(false,loaded.entries.get(0).days[3]);
-        menu.acceptingOrders=false;equal(false,menu.publishJson().getBoolean("accepting_orders"));
-
-        // Only final HTTPS endpoints may receive a stored connection key.
-        equal("https://example.com",WhatsAppSync.normalizeBaseUrl("https://EXAMPLE.com:443/"));
-        equal("https://example.com/shop",WhatsAppSync.normalizeBaseUrl("https://example.com/shop/"));
-        for(String bad:new String[]{"http://example.com","ftp://example.com","https://user:pass@example.com","https://example.com?token=x","https://example.com/#x","https://example.com/%2e%2e","https://example.com:0","https://example.com:70000","https://"})rejects(()->WhatsAppSync.normalizeBaseUrl(bad));
-        equal("12345678901234567890123456789012",WhatsAppSync.validateToken("12345678901234567890123456789012"));
-        rejects(()->WhatsAppSync.validateToken("short"));rejects(()->WhatsAppSync.validateToken("12345678901234567890123456789012\r\nX-Injected:1"));
-
-        // Backup v2 preserves the durable external-order import marker.
+        // Backup v2 accepts legacy import markers during local restoration.
         JSONObject v2=sample().put("schema_version",2).put("whatsapp_imports",new JSONArray().put(new JSONObject().put("id",1).put("source_namespace","https://example.com#phone=123").put("external_id","order-uuid-1").put("order_id",1)));
         Store.validateBackup(v2);checks++;
         JSONObject badMarker=new JSONObject(v2.toString());badMarker.getJSONArray("whatsapp_imports").getJSONObject(0).put("order_id",99);rejects(()->Store.validateBackup(badMarker));
         JSONObject duplicateMarker=new JSONObject(v2.toString());JSONObject marker=new JSONObject(duplicateMarker.getJSONArray("whatsapp_imports").getJSONObject(0).toString()).put("id",2);duplicateMarker.getJSONArray("whatsapp_imports").put(marker);rejects(()->Store.validateBackup(duplicateMarker));
 
-        JSONObject remote=new JSONObject().put("external_id","5fc9e275-4cb0-4a12-972f-096a7d179d22").put("customer",new JSONObject().put("name","Ana").put("phone","5511999990000").put("address","Rua Dois, 25"))
-            .put("ordered","2026-11-13").put("delivery","2026-11-14").put("status","pending").put("notes","")
-            .put("items",new JSONArray().put(new JSONObject().put("local_meal_id",1).put("name","Tradicional").put("quantity",2).put("unit_price_cents",2250)));
-        Store.Order incoming=Store.validateWhatsAppOrder(remote);equal(4500L,incoming.total());equal(true,incoming.fromWhatsApp);
-        JSONObject invalidRemote=new JSONObject(remote.toString()).put("external_id","../../admin");rejects(()->Store.validateWhatsAppOrder(invalidRemote));
-        JSONObject invalidQuantity=new JSONObject(remote.toString());invalidQuantity.getJSONArray("items").getJSONObject(0).put("quantity",1.5);rejects(()->Store.validateWhatsAppOrder(invalidQuantity));
-        JSONObject invalidPhone=new JSONObject(remote.toString());invalidPhone.getJSONObject("customer").put("phone","not-a-phone");rejects(()->Store.validateWhatsAppOrder(invalidPhone));
-        JSONObject invalidDate=new JSONObject(remote.toString()).put("delivery","2026-11-12");rejects(()->Store.validateWhatsAppOrder(invalidDate));
-        JSONObject invalidStatus=new JSONObject(remote.toString()).put("status","delivered");rejects(()->Store.validateWhatsAppOrder(invalidStatus));
-        if(args.length>0) {
-            String payload=new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(args[0])),java.nio.charset.StandardCharsets.UTF_8);
-            JSONObject response=new JSONObject(payload);
-            equal(true,response.getString("phone_number_id").matches("[0-9]{1,40}"));
-            JSONArray pending=response.getJSONArray("orders");equal(true,pending.length()>0);
-            for(int k=0;k<pending.length();k++){Store.Order backendOrder=Store.validateWhatsAppOrder(pending.getJSONObject(k));equal(true,backendOrder.total()>0);equal("pending",backendOrder.status);}
-            System.out.println("PASS: backend-confirmed order response matches Android contract.");
-        }
-        System.out.println("PASS: "+checks+" checks (money, quantities, totals, dates, statuses, backup v1/v2, weekly menu, HTTPS/key validation, WhatsApp order contract, price history, draft state).");
+        System.out.println("PASS: "+checks+" checks (money, quantities, totals, dates, statuses, backup v1/v2, price history, draft state).");
     }
 }
